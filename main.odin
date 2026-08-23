@@ -3,6 +3,7 @@ package main
 import "core:fmt"
 import "core:mem"
 import "core:os"
+import "core:strings"
 
 // Markdown in -> AST -> HTML out
 main :: proc() {
@@ -76,29 +77,50 @@ parse_block :: proc(contents: string, allocator: mem.Allocator = context.allocat
 	return Block_Node(paragraph)
 }
 
+// parse_inline parses the contents of an inline node,
+// it acts as a dispatcher
 parse_inline :: proc(
 	contents: string,
 	allocator: mem.Allocator = context.allocator,
 ) -> [dynamic]Inline_Node {
 	nodes := make([dynamic]Inline_Node, 0, 1, allocator)
 
-	// TODO: next i need to append the inline nodes to the document
-	// to the document's inline nodes
-	text := Text_Node {
-		kind = .Text,
-		span = Source_Span{start = 0, end = len(contents)},
-		text = contents,
+	if len(contents) == 0 {
+		return nodes
 	}
 
-	_, _ = append(&nodes, Inline_Node(text))
+	// check for emphasis or strong nodes
+	if strings.contains(contents, "*") {
+		_, _ = append(&nodes, Inline_Node(parse_emphasis(contents, allocator)))
+	} else {
+		text := Text_Node {
+			kind = .Text,
+			span = Source_Span{start = 0, end = len(contents)},
+			text = contents,
+		}
+		_, _ = append(&nodes, Inline_Node(text))
+	}
 
 	return nodes
+}
+
+parse_emphasis :: proc(contents: string, allocator: mem.Allocator = context.allocator) -> Inline_Node {
+	open := strings.index(contents, "*")
+	close := strings.last_index(contents, "*")
+	children := parse_inline(contents[open + 1:close], allocator)
+	debug_print_nodes(children)
+	emphasis := Emphasis_Node {
+		kind = .Emphasis,
+		span = Source_Span{start = open + 1, end = close},
+		children = children,
+	}
+	return Inline_Node(emphasis)
 }
 
 // TODO: add a function to print the number of nodes and which types are found
 // for debugging purposes, print it as a table
 debug_print_nodes :: proc(nodes: [dynamic]Inline_Node) {
 	for node in nodes {
-		fmt.println(node)
+		fmt.printf("%v\n", node)
 	}
 }

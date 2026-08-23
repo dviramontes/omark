@@ -86,8 +86,8 @@ test_parse_paragraph :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_parse_inline :: proc(t: ^testing.T) {
-	markdown := `lorem *ipsum*`
+test_parse_emphasis_inline :: proc(t: ^testing.T) {
+	markdown := `lorem *ipsum* dolor`
 
 	arena: mem.Arena
 	buffer := make([]byte, 1024 * 1024)
@@ -105,8 +105,11 @@ test_parse_inline :: proc(t: ^testing.T) {
 		return
 	}
 
-	// Intended output: Text("lorem ") followed by Emphasis(Text("ipsum")).
-	if !testing.expect_value(t, len(paragraph.inlines), 2) {
+	// Intended output: 
+	// 1. Text("lorem "), 
+	// 2. Emphasis(Text("ipsum")), 
+	// 3. Text(" dolor").
+	if !testing.expect_value(t, len(paragraph.inlines), 3) {
 		return
 	}
 
@@ -132,4 +135,33 @@ test_parse_inline :: proc(t: ^testing.T) {
 	}
 	testing.expect(t, emphasized_text.kind == .Text, "expected emphasized text kind")
 	testing.expect_value(t, emphasized_text.text, "ipsum")
+
+	trailing_text, ok_trailing_text := paragraph.inlines[2].(Text_Node)
+	if !testing.expect(t, ok_trailing_text, "expected trailing text node") {
+		return
+	}
+	testing.expect(t, trailing_text.kind == .Text, "expected trailing text kind")
+	testing.expect_value(t, trailing_text.text, " dolor")
+
+	// An unmatched delimiter is plain text. This also guards against recursing
+	// without consuming a complete emphasis span.
+	markdown = `lorem *ipsum dolor`
+	parsed = parse(markdown, allocator)
+	if !testing.expect_value(t, len(parsed.blocks), 1) {
+		return
+	}
+
+	paragraph, ok = parsed.blocks[0].(Paragraph_Node)
+	if !testing.expect(t, ok, "expected unmatched delimiter paragraph node") {
+		return
+	}
+	if !testing.expect_value(t, len(paragraph.inlines), 1) {
+		return
+	}
+
+	unmatched_text, ok_unmatched_text := paragraph.inlines[0].(Text_Node)
+	if !testing.expect(t, ok_unmatched_text, "expected unmatched delimiter text node") {
+		return
+	}
+	testing.expect_value(t, unmatched_text.text, markdown)
 }
