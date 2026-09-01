@@ -1,5 +1,6 @@
 package main
 
+import "vendor:curl"
 import "core:fmt"
 import "core:mem"
 import "core:os"
@@ -45,26 +46,59 @@ parse :: proc(contents: string, allocator: mem.Allocator = context.allocator) ->
 	doc.blocks = make([dynamic]Block_Node, 0, allocator)
 
 	pos := 0
+	// for pos < len(contents) {
+	// 	// skip newline characters
+	// 	if contents[pos] == '\n' {
+	// 		pos += 1
+	// 		continue
+	// 	}
+	// 	// run until we hit 2 newline characters or EOF
+	// 	start := pos
+	// 	for pos < len(contents) {
+	// 		if contents[pos] == '\n' && (pos + 1 >= len(contents) || contents[pos + 1] == '\n') {
+	// 			break
+	// 		}
+	// 		pos += 1
+	// 	}
+	// 	block := parse_block(contents[start:pos], allocator)
+	// 	_, _ = append(&doc.blocks, block)
+	// 	pos += 1
+	// }
+	//
 	for pos < len(contents) {
-		// skip newline characters
-		if contents[pos] == '\n' {
-			pos += 1
+		line, ok := read_line(contents, pos)
+		if !ok {
+			break
+		}
+		pos = line.next
+
+		if line.blank {
+			// finish current block
 			continue
 		}
-		// run until we hit 2 newline characters or EOF
-		start := pos
-		for pos < len(contents) {
-			if contents[pos] == '\n' && (pos + 1 >= len(contents) || contents[pos + 1] == '\n') {
-				break
-			}
-			pos += 1
-		}
-		block := parse_block(contents[start:pos], allocator)
-		_, _ = append(&doc.blocks, block)
-		pos += 1
+
+		// consume nonblank line
 	}
 
 	return doc
+}
+
+read_line :: proc(contents: string, pos: int) -> (Source_Line, bool) {
+	line := Source_Line {
+		start = pos,
+		end = pos,
+		next = pos,
+		blank = false,
+	}
+	end := pos
+	for end < len(contents) && contents[end] != '\n' || contents[end] != '\r' {
+		end += 1
+	}
+	// update line.end and line.blank
+	line.end = end
+	line.blank = end == pos
+
+	return line, true
 }
 
 parse_block :: proc(contents: string, allocator: mem.Allocator = context.allocator) -> Block_Node {
@@ -89,6 +123,8 @@ parse_inline :: proc(
 		return nodes
 	}
 
+	fmt.printfln(contents)
+
 	// check for emphasis or strong nodes
 	if strings.contains(contents, "*") {
 		_, _ = append(&nodes, Inline_Node(parse_emphasis(contents, allocator)))
@@ -108,7 +144,7 @@ parse_emphasis :: proc(contents: string, allocator: mem.Allocator = context.allo
 	open := strings.index(contents, "*")
 	close := strings.last_index(contents, "*")
 	children := parse_inline(contents[open + 1:close], allocator)
-	debug_print_nodes(children)
+
 	emphasis := Emphasis_Node {
 		kind = .Emphasis,
 		span = Source_Span{start = open + 1, end = close},
@@ -117,10 +153,21 @@ parse_emphasis :: proc(contents: string, allocator: mem.Allocator = context.allo
 	return Inline_Node(emphasis)
 }
 
+// DEBUG
+
 // TODO: add a function to print the number of nodes and which types are found
 // for debugging purposes, print it as a table
-debug_print_nodes :: proc(nodes: [dynamic]Inline_Node) {
+print_nodes :: proc(nodes: [dynamic]Inline_Node) {
 	for node in nodes {
 		fmt.printf("%v\n", node)
 	}
+}
+
+// Parsing
+
+Source_Line :: struct {
+	start: int, // first content byte
+	end: int,  // should exclude line break
+	next: int, // position after \n or \r\n
+	blank: bool,
 }
