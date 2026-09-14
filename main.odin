@@ -66,11 +66,11 @@ parse :: proc(contents: string, allocator: mem.Allocator = context.allocator) ->
 	// }
 	//
 	for pos < len(contents) {
-		line, ok := read_line(contents, pos)
-		if !ok {
+		line := read_line(contents, pos)
+		if line.next_start == -1 {
 			break
 		}
-		pos = line.next
+		pos = line.next_start
 
 		if line.blank {
 			// finish current block
@@ -83,22 +83,32 @@ parse :: proc(contents: string, allocator: mem.Allocator = context.allocator) ->
 	return doc
 }
 
-read_line :: proc(contents: string, pos: int) -> (Source_Line, bool) {
+read_line :: proc(contents: string, pos: int) -> (Source_Line) {
+	assert(0 <= pos && pos < len(contents))
+
 	line := Source_Line {
 		start = pos,
 		end = pos,
-		next = pos,
+		next_start = pos,
 		blank = false,
 	}
+
 	end := pos
-	for end < len(contents) && contents[end] != '\n' || contents[end] != '\r' {
+
+	if contents[end] == '\n' || contents[end] == '\r' {
+		line.next_start = end
 		end += 1
 	}
+
+	for end < len(contents) && contents[end] != '\n' && contents[end] != '\r' {
+		end += 1
+	}
+
 	// update line.end and line.blank
 	line.end = end
 	line.blank = end == pos
 
-	return line, true
+	return line
 }
 
 parse_block :: proc(contents: string, allocator: mem.Allocator = context.allocator) -> Block_Node {
@@ -168,6 +178,11 @@ print_nodes :: proc(nodes: [dynamic]Inline_Node) {
 Source_Line :: struct {
 	start: int, // first content byte
 	end: int,  // should exclude line break
-	next: int, // position after \n or \r\n
+	next_start: int, // position after \n or \r\n
 	blank: bool,
+}
+
+// read contents of a source line based on line.start and line.end
+source_line_text :: proc(line: Source_Line, source: string) -> string {
+	return source[line.start:line.end]
 }

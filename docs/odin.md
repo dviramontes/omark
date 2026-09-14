@@ -6,7 +6,7 @@ import "core:log"
 
 @(test)
 test_read_line :: proc(t: ^testing.T) {
-	line, ok := read_line("first\n", 0)
-	log.info("line = %#v, ok = %v", line, "ok", ok)
+	line := read_line("first\n", 0)
+	log.info("line = %#v", line)
 }
 ```

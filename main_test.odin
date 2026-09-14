@@ -9,27 +9,31 @@ test_read_line :: proc(t: ^testing.T) {
 	contents := "first\n \t\r\nlast"
 
 	// print the contents of contents
-	line, ok := read_line(contents, 0)
-	log.info("===> line = %#v, ok = %v", line, "ok", ok)
-	if !testing.expect(t, ok, "expected to read the first line") {
+	line := read_line(contents, 0)
+	log.infof("===> line = %#v", line)
+	if !testing.expect(t, line.next_start != -1, "expected to read the first line") {
 		return
 	}
+
 	testing.expect_value(t, line.start, 0)
 	testing.expect_value(t, line.end, 5)
-	testing.expect_value(t, line.next, 6)
+	testing.expect_value(t, line.next_start, 6)
 	testing.expect(t, !line.blank, "expected the first line to be nonblank")
 
-	line, ok = read_line(contents, line.next)
-	if !testing.expect(t, ok, "expected to read the whitespace-only line") {
+	line = read_line(contents, line.next_start)
+	if !testing.expect(t, line.next_start != -1, "expected to read the whitespace-only line") {
 		return
 	}
+
+	read := source_line_text(line, contents)
+	testing.expect_value(t, read, contents[line.start:line.end])
 	// testing.expect_value(t, line.start, 6)
 	// testing.expect_value(t, line.end, 8)
 	// testing.expect_value(t, line.next, 10)
 	// testing.expect(t, line.blank, "expected spaces and tabs to form a blank line")
 
-	// line, ok = read_line(contents, line.next)
-	// if !testing.expect(t, ok, "expected to read the final line") {
+	// line = read_line(contents, line.next)
+	// if !testing.expect(t, line.next != -1, "expected to read the final line") {
 	// 	return
 	// }
 	// testing.expect_value(t, line.start, 10)
@@ -37,8 +41,8 @@ test_read_line :: proc(t: ^testing.T) {
 	// testing.expect_value(t, line.next, 14)
 	// testing.expect(t, !line.blank, "expected the final line to be nonblank")
 
-	// _, ok = read_line(contents, line.next)
-	// testing.expect(t, !ok, "expected no line at end of input")
+	// _ = read_line(contents, line.next)
+	// testing.expect(t, line.next == -1, "expected no line at end of input")
 }
 
 @(test)
