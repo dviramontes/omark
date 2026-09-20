@@ -1,8 +1,14 @@
 src := "."
 bin := "omark"
 
+default:
+    @just --list
+
 build:
     odin build {{src}} -out:{{bin}}
+
+check:
+    odin check {{src}}
 
 run: build
     ./{{bin}}
